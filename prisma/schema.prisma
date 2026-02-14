@@ -1,0 +1,116 @@
+// This is your Prisma schema file
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  password      String
+  role          UserRole  @default(STUDENT)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  classGroups   ClassGroupUser[]
+  gameStates    GameState[]
+  quotes        Quote[]
+}
+
+enum UserRole {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+model ClassGroup {
+  id          String    @id @default(cuid())
+  name        String
+  code        String    @unique
+  teacherId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  users       ClassGroupUser[]
+  gameSessions GameSession[]
+}
+
+model ClassGroupUser {
+  id           String     @id @default(cuid())
+  userId       String
+  classGroupId String
+  joinedAt     DateTime   @default(now())
+  
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  classGroup   ClassGroup @relation(fields: [classGroupId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, classGroupId])
+}
+
+model GameSession {
+  id            String     @id @default(cuid())
+  classGroupId  String
+  difficulty    Difficulty @default(MEDIUM)
+  status        SessionStatus @default(ACTIVE)
+  startedAt     DateTime   @default(now())
+  endedAt       DateTime?
+  
+  classGroup    ClassGroup @relation(fields: [classGroupId], references: [id], onDelete: Cascade)
+  gameStates    GameState[]
+  quotes        Quote[]
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum SessionStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+model GameState {
+  id            String    @id @default(cuid())
+  userId        String
+  sessionId     String
+  placedPieces  Json      // Array of placed piece IDs and positions
+  stageComplete Boolean   @default(false)
+  quoteComplete Boolean   @default(false)
+  timeElapsed   Int       @default(0) // in seconds
+  score         Int       @default(0)
+  lastSaved     DateTime  @default(now())
+  
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session       GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, sessionId])
+}
+
+model Quote {
+  id          String      @id @default(cuid())
+  text        String
+  author      String?
+  stage       CreativityStage
+  userId      String?
+  sessionId   String?
+  isFamous    Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  
+  user        User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session     GameSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+enum CreativityStage {
+  PREPARATION
+  INCUBATION
+  ILLUMINATION
+  VERIFICATION
+}
